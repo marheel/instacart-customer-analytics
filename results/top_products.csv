@@ -1,0 +1,21 @@
+product_id,product_name,aisle_id,department_id,prior_lines
+24852,Banana,24,4,472565
+13176,Bag of Organic Bananas,24,4,379450
+21137,Organic Strawberries,24,4,264683
+21903,Organic Baby Spinach,123,4,241921
+47209,Organic Hass Avocado,24,4,213584
+47766,Organic Avocado,24,4,176815
+47626,Large Lemon,24,4,152657
+16797,Strawberries,24,4,142951
+26209,Limes,24,4,140627
+27845,Organic Whole Milk,84,16,137905
+27966,Organic Raspberries,123,4,137057
+22935,Organic Yellow Onion,83,4,113426
+24964,Organic Garlic,83,4,109778
+45007,Organic Zucchini,83,4,104823
+39275,Organic Blueberries,123,4,100060
+49683,Cucumber Kirby,83,4,97315
+28204,Organic Fuji Apple,24,4,89632
+5876,Organic Lemon,24,4,87746
+8277,Apple Honeycrisp Organic,24,4,85020
+40706,Organic Grape Tomatoes,123,4,84255

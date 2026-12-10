@@ -1,0 +1,11 @@
+data/
+results/predictions.parquet
+__pycache__/
+.DS_Store
+.python-path
+.venv/
+results/test_baskets.csv
+results/case_top10.csv
+upstream/*.ipynb
+upstream/*.pdf
+upstream/.gitignore
