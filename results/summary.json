@@ -1,0 +1,13 @@
+{
+  "orders": 3421083,
+  "users": 206209,
+  "prior_orders": 3214874,
+  "prior_items": 32434489,
+  "prior_repeats": 19126536,
+  "labeled_next_orders": 131209,
+  "next_items": 1384617,
+  "unlabeled_next_orders": 75000,
+  "distinct_aisles": 134,
+  "min_pair_support": 0.01,
+  "eligible_pairs": 826
+}
