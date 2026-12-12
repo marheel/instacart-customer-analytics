@@ -1,4 +1,4 @@
-# 补充实验 · 预测下一单会再次出现的商品
+# 预测模型 · 预测下一单会再次出现的商品
 
 用户分层分析衡量一个篮子里有多少商品买过。这个实验进一步问：如果只能展示 10 件历史商品，哪些排序方法能找回更多实际复购商品？
 
@@ -17,13 +17,19 @@
 
 ## 运行与核对
 
-在仓库根目录、使用已配置且满足[补充依赖](requirements.txt)的虚拟环境运行：
+在仓库根目录、使用已配置且满足[模型依赖](requirements.txt)的虚拟环境运行：
 
 ~~~sh
 ./run.sh --download
 ./experiments/prediction/run.sh
 ~~~
 
-默认使用上游给出的模型参数，重新执行特征提取、三折验证、全特征训练、剪枝训练、留出评估及制图。可用参数 --grid-search 重新搜索超参数。已有本地预测明细时，使用 ./experiments/prediction/run.sh --verify 独立重算 AP、ROC-AUC 和两种前十召回。公开产物包含可重新训练的代码、参数和聚合结果；运行时生成候选与逐用户预测明细。
+默认使用上游给出的模型参数，重新执行特征提取、三折验证、全特征训练、剪枝训练、留出评估及制图。可用参数 --grid-search 重新搜索超参数。已有本地预测明细时，使用 ./experiments/prediction/run.sh --verify 独立重算 AP、ROC-AUC 和两种前十召回。发布的[逐候选分数](results/predictions.parquet)、[测试购物篮](results/test_baskets.csv)和[前十商品示例](results/case_top10.csv)支持独立复核。训练脚本可重新拟合模型，发布产物中没有序列化权重。
 
 [训练及评估代码](train.py) · [特征定义](features.py) · [七组对比与图表](results/report.md) · [完整指标](results/metrics.csv) · [三折结果与参数](results/cross_validation.json) · [剪枝依据](results/feature_importance.csv) · [上游参考与许可](../../README.md)
+
+## 如何复核原始实验
+
+种子 42 的抽样共得到 426,064 个用户–商品候选。商品和品类统计使用抽样用户的历史记录，包括留出用户的历史。训练阶段以平均精度 AP 比较参数。原始网格含逻辑回归 12 组、两种树模型各 32 组，共 228 次折内拟合。默认流程验证已公布参数；完整搜索从仓库根目录运行 `./experiments/prediction/run.sh --grid-search`，结果写入同一目录。
+
+两种树模型按训练得到的重要性共同筛选特征，并保护购买频率等三项变量。本地保留 45 项，上游保留 47 项。全特征 LightGBM 的 AP（0.4153）和自适应 F1（0.3782）与上游报告一致到四位小数。自适应 F1 根据排序分数为每位用户选取篮子长度，再用末单标签评分。[逐项差异](results/comparison.csv) · [样本及数据校验值](results/sample.json) · [原始 Notebook](../../upstream/instacart_analysis.ipynb)

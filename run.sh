@@ -16,6 +16,11 @@ export PYTHONDONTWRITEBYTECODE=1
 export MPLCONFIGDIR="${TMPDIR:-/tmp}/instacart-mpl"
 case "${1:-}" in
     --download) exec "$py" -B download.py ;;
+    --all)
+        "$py" -B analyze.py
+        "$py" -B render.py
+        exec ./experiments/prediction/run.sh
+        ;;
     "") "$py" -B analyze.py && exec "$py" -B render.py ;;
-    *) echo "Usage: ./run.sh [--download]" >&2; exit 2 ;;
+    *) echo "Usage: ./run.sh [--download|--all]" >&2; exit 2 ;;
 esac
