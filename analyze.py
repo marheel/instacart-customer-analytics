@@ -7,6 +7,7 @@ from zipfile import ZipFile
 import numpy as np
 import pandas as pd
 from scipy.sparse import csr_matrix
+from scipy.stats import ttest_ind
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "results"
@@ -84,6 +85,29 @@ def pair_rules(prior, target, n_prior, n_target, aisles):
     return rows.sort_values(["prior_lift", "prior_orders_ab"], ascending=False).reset_index(drop=True)
 
 
+def last_three_repeats(z, hist, target):
+    """For each labeled basket, count SKUs purchased in its three preceding orders."""
+    terminal = target.set_index("user_id").order_number
+    prior = hist.join(terminal.rename("terminal_number"), on="user_id", how="inner")
+    distance = prior.terminal_number - prior.order_number
+    recent = prior.loc[distance.between(1, 3), ["order_id", "user_id"]]
+    assert len(recent) == 3 * len(target) and recent.groupby("user_id").size().eq(3).all()
+    pieces = []
+    with z.open("order_products__prior.csv") as stream:
+        for lines in pd.read_csv(stream, usecols=["order_id", "product_id"], chunksize=500_000):
+            matched = lines.merge(recent, on="order_id")
+            pieces.append(matched[["user_id", "product_id"]])
+    catalog = pd.concat(pieces, ignore_index=True).drop_duplicates()
+    with z.open("order_products__train.csv") as stream:
+        final = pd.read_csv(stream).merge(target[["order_id", "user_id"]], on="order_id",
+                                          validate="many_to_one")
+    final = final.merge(catalog.assign(in_last_three=1), how="left",
+                        on=["user_id", "product_id"], validate="one_to_one")
+    hits = final.in_last_three.fillna(0).astype(int)
+    assert hits.le(final.reordered).all()
+    return hits.groupby(final.order_id).sum().rename("recent_repeats")
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     archive = ROOT / "data/instacart.zip"
@@ -115,8 +139,12 @@ def main():
                 cohort = meta.merge(baskets, on="order_id", validate="one_to_one").join(users, on="user_id")
                 assert cohort.history_orders.ge(3).all()
                 assert cohort.order_number.eq(cohort.history_orders + 1).all()
+                cohort = cohort.join(last_three_repeats(z, hist, target), on="order_id", validate="one_to_one")
+                assert cohort.recent_repeats.between(0, cohort.repeats).all()
+                same_window = cohort.history_orders.eq(3)
+                assert cohort.loc[same_window, "recent_repeats"].eq(cohort.loc[same_window, "repeats"]).all()
                 cohort.rename(columns={"days_since_prior_order": "gap_days"})[
-                    ["history_orders", "gap_days", "items", "repeats"]].to_sql("next_baskets", db, index=False)
+                    ["history_orders", "gap_days", "items", "repeats", "recent_repeats"]].to_sql("next_baskets", db, index=False)
         tables = {}
         for name in ["segments", "basket_sizes", "department_repeats"]:
             query = (ROOT / "sql" / f"{name}.sql").read_text()
@@ -127,6 +155,15 @@ def main():
         assert seg.users.sum() == len(target) and seg.next_items.sum() == int(cohort["items"].sum())
         assert sizes.orders.sum() == len(hist) and sizes["items"].sum() == depts["items"].sum()
         assert sizes.repeats.sum() == depts.repeats.sum()
+        contrasts = []
+        for window, count in [("all", "repeats"), ("last_three", "recent_repeats")]:
+            share = cohort[count] / cohort["items"]
+            high = share[cohort.history_orders >= 21]
+            low = share[cohort.history_orders <= 5]
+            interval = ttest_ind(high, low, equal_var=False).confidence_interval()
+            contrasts.append({"window": window, "high_minus_low": high.mean() - low.mean(),
+                              "lower_95": interval.low, "upper_95": interval.high})
+        tables["window_contrast"] = pd.DataFrame(contrasts)
         tables["aisle_pairs"] = pair_rules(matrices["prior"], matrices["train"], len(hist), len(target), aisles)
         for name, frame in tables.items():
             frame.to_csv(OUT / f"{name}.csv", index=False)

@@ -29,8 +29,13 @@ def main():
     pairs = pd.read_csv(OUT / "aisle_pairs.csv")
     fig, ax = plt.subplots(figsize=(8, 3.9), layout="constrained")
     labels = [f"{r.history_orders}\n(n={r.users:,})" for r in seg.itertuples()]
-    bars = ax.bar(labels, seg.mean_user_repeat_share, width=.55, color=TEAL)
-    ax.bar_label(bars, labels=[f"{x:.1%}" for x in seg.mean_user_repeat_share], padding=4)
+    pos = np.arange(len(seg))
+    for shift, col, legend, color in [(-.19, "mean_user_repeat_share", "Entire history", TEAL),
+                                       (.19, "last_three_repeat_share", "Last 3 orders", BLUE)]:
+        bars = ax.bar(pos + shift, seg[col], width=.36, color=color, label=legend)
+        ax.bar_label(bars, labels=[f"{x:.1%}" for x in seg[col]], padding=3, fontsize=9)
+    ax.set_xticks(pos, labels)
+    ax.legend(loc="upper left", ncols=2)
     ax.yaxis.set_major_formatter(PercentFormatter(1))
     ax.set(ylim=(0, 1), xlabel="Number of historical orders per customer",
            ylabel="Mean repeat-item share", title="Repeat purchases in the next basket")
@@ -64,6 +69,7 @@ def main():
     save(fig, "pairs.png")
 
     low, high = seg.iloc[0], seg.iloc[-1]
+    contrast = pd.read_csv(OUT / "window_contrast.csv").set_index("window") * 100
     first = pairs.iloc[0]
     report = [
         "# Instacart 用户分层、复购与购物篮分析", "",
@@ -74,6 +80,7 @@ def main():
     for row in seg.itertuples():
         report.append(f"| {row.history_orders} | {row.users:,} | {row.mean_basket_size:.2f} | {row.mean_user_repeat_share:.2%} | {row.all_repeat_basket_share:.2%} |")
     report += ["", f"两端人群相差 {(high.mean_user_repeat_share-low.mean_user_repeat_share)*100:.2f} 个百分点。历史订单更多也意味着有更多机会买过不同商品，分层差异同时受到观察长度和购物习惯的影响。", "",
+               f"统一观察最近 3 笔订单后，最低、最高组的占比分别为 {low.last_three_repeat_share:.2%} 和 {high.last_three_repeat_share:.2%}，相差 {contrast.loc['last_three', 'high_minus_low']:.2f} 个百分点。按用户计算的 Welch 均值差 95% 置信区间为 [{contrast.loc['last_three', 'lower_95']:.2f}, {contrast.loc['last_three', 'upper_95']:.2f}] 个百分点。两种口径使用同一批用户和同一笔末单，区别是此前买过的商品按多长的订单历史定义。该比较未控制每篮商品数和日历时长。", "",
                "![各用户层的下一单复购商品占比](segments.png)", "", "## 哪些部门贡献大量复购明细？", "",
                f"在 {summary['prior_items']:,} 条历史商品明细中，{summary['prior_repeats']:,} 条标为复购，整体占比 {summary['prior_repeats']/summary['prior_items']:.2%}。果蔬和乳品蛋类合计占明细的 {dep.head(2).item_share.sum():.2%}，两部门内部的复购占比分别为 {dep.iloc[0].repeat_share:.2%} 和 {dep.iloc[1].repeat_share:.2%}。这些占比按商品行数计量。", "",
                "![七个主要部门的明细占比和复购占比](departments.png)", "", "## 小购物篮里装的是什么？", "",
