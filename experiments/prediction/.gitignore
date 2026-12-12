@@ -1,0 +1,4 @@
+data/
+results/predictions.parquet
+results/test_baskets.csv
+results/case_top10.csv

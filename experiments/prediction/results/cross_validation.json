@@ -1,0 +1,47 @@
+[
+  {
+    "model": "LightGBM",
+    "parameters": {
+      "n_estimators": 300,
+      "learning_rate": 0.02,
+      "num_leaves": 63,
+      "min_child_samples": 50,
+      "reg_lambda": 0
+    },
+    "fold_ap": [
+      0.4241309378247111,
+      0.3996318919156068,
+      0.40785910459228397
+    ],
+    "mean_ap": 0.41054064477753394
+  },
+  {
+    "model": "XGBoost",
+    "parameters": {
+      "n_estimators": 300,
+      "learning_rate": 0.02,
+      "max_depth": 7,
+      "min_child_weight": 30,
+      "reg_lambda": 0.5
+    },
+    "fold_ap": [
+      0.4247388799193721,
+      0.40097112595916173,
+      0.4099311486879744
+    ],
+    "mean_ap": 0.41188038485550277
+  },
+  {
+    "model": "LR",
+    "parameters": {
+      "C": 0.01,
+      "class_weight": null
+    },
+    "fold_ap": [
+      0.4103141805287266,
+      0.390378215346855,
+      0.39671165363849853
+    ],
+    "mean_ap": 0.39913468317136
+  }
+]

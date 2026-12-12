@@ -12,6 +12,10 @@
 
 [完整分析、三张图与运营假设](results/report.md) · [用户分层表](results/segments.csv) · [品类共购明细](results/aisle_pairs.csv)
 
+## 从历史分析到运营验证
+
+[离线预测对比](experiments/prediction/README.md)评估固定 10 个展示位能找回多少复购商品。[“最近买过”入口 A/B 方案](experiments/ab-test.md)给出检验入口能否增加完成下单人数的随机实验设计，目前尚未上线。
+
 ## 数据范围与指标
 
 使用 Instacart 2017 公开订单数据。共 206,209 名用户、3,421,083 笔订单。其中 3,214,874 笔历史订单（prior）用于购物篮分布、部门分析和共购筛选。131,209 笔有商品明细的末单（train）用于观察下一单；75,000 笔 test 末单只有订单头，缺少商品明细。[数据集入口](https://www.kaggle.com/datasets/psparks/instacart-market-basket-analysis)
