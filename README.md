@@ -50,6 +50,3 @@
 
 [数据下载脚本](download.py) · [订单分析](analyze.py) · [图表生成](render.py) · [模型特征](experiments/prediction/features.py) · [逐候选预测文件](experiments/prediction/results/predictions.parquet)
 
-## 来源与复现说明
-
-预测部分改编自 Xin Cai 的 Instacart 开源项目。仓库收录固定版本的原始 Notebook、报告和 MIT 许可，并提供命令行实现、频率基准、整篮召回及逐项复核。用户分层、双窗口复购比较、品类共购复核和 A/B 设计见上方各模块。[原始 Notebook](upstream/instacart_analysis.ipynb) · [原始报告 PDF](upstream/instacart_report.pdf) · [上游 README](upstream/README.md) · [许可](upstream/LICENSE) · [来源版本](https://github.com/xcai2/Instacart-Market-Basket-Analysis/tree/3f8fe16d90ba02fa86a9fdcbbfb57d09313e8e13)
