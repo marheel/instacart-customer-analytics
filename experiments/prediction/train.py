@@ -1,4 +1,4 @@
-"""Refit the published first-round configurations and repeat feature pruning."""
+"""使用上游公布的参数重新拟合模型，按训练集特征重要性剪枝后再训练。"""
 import argparse
 import json
 from pathlib import Path
@@ -52,7 +52,7 @@ def fit_predict(name, train, test, features, params=None):
 
 def evaluate(frame, scores, baskets):
     ranked = frame[["user_id", "label"]].assign(score=scores)
-    # Stable tie order reproduces the notebook's rank(method='first') for fixed k.
+    # 固定 K 时保留同分候选的原始顺序，与 Notebook 的 rank(method='first') 一致。
     ranked = ranked.sort_values("score", ascending=False, kind="stable")
     groups = ranked.groupby("user_id", sort=False)
     rank = groups.cumcount() + 1
@@ -65,10 +65,10 @@ def evaluate(frame, scores, baskets):
         row[f"repeat_recall{k}"] = (top["sum"] / actual.repeat_items.clip(lower=1)).mean()
         row[f"basket_recall{k}"] = (top["sum"] / actual.all_items).mean()
         row[f"repeat_f1_{k}"] = (2 * top["sum"] / (actual.repeat_items + top["size"])).mean()
-    # Same expected-F1 approximation and empty-basket convention as upstream.
+    # 自适应篮子大小沿用上游的期望 F1 近似及空篮计分规则。
     adaptive = []
     for uid, original in frame[["user_id", "label"]].assign(score=scores).groupby("user_id"):
-        # The published adaptive rule uses numpy's argsort, including its handling of ties.
+        # 沿用 NumPy 的 argsort，保持自适应规则对并列分数的处理一致。
         group = original.iloc[np.argsort(-original.score.to_numpy())]
         prob = group.score.to_numpy(dtype=np.float64)
         sizes = np.arange(1, len(prob) + 1)
@@ -82,8 +82,8 @@ def evaluate(frame, scores, baskets):
 
 
 def choose_parameters(name, fit, features, grid_search):
-    # Default: verify published hyperparameters by the same three user-level folds.
-    # --grid-search: choose the parameters afresh, scoring every original combination.
+    # 默认使用已公布的参数，在训练用户内部做相同的三折验证。
+    # 传入 --grid-search 时逐一评估原参数网格，重新选择参数。
     grids = {
         "LR": {"C": [0.001, 0.005, 0.01],
                "class_weight": [None, {0: 1, 1: 5}, {0: 1, 1: 9}, {0: 1, 1: 15}]},

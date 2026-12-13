@@ -1,4 +1,4 @@
-"""Verify held-out metrics independently, then compare with the upstream notebook."""
+"""从留出集预测分数重新计算指标，并与上游 Notebook 的结果对照。"""
 import json
 from importlib.metadata import version
 from pathlib import Path
@@ -9,7 +9,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "results"
-# Printed in cell 97 of upstream/instacart_analysis.ipynb (commit recorded in README).
+# 参考值来自 upstream/instacart_analysis.ipynb 的第 97 个单元，版本见首页 README。
 REFERENCE = [
     ("Frequency", "baseline", 1, None, None, .3210, .2832),
     ("LR", "full", 55, .8238, .3991, .3677, .3171),

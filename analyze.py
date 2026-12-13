@@ -1,4 +1,4 @@
-"""Aggregate the public Instacart archive at order, customer and aisle-pair level."""
+"""从公开订单数据汇总购物篮、用户和品类组合指标。"""
 import json
 import sqlite3
 from pathlib import Path
@@ -17,7 +17,7 @@ SIZES = ["1–5", "6–10", "11–20", "21+"]
 
 
 def complete_baskets(stream):
-    """The source is sorted by order_id. Carry the last order across chunk boundaries."""
+    """原始明细按订单号排列。把分块末尾的订单留到下一块，确保整单一起统计。"""
     pending = None
     for chunk in pd.read_csv(stream, chunksize=500_000, dtype="int32"):
         block = pd.concat([pending, chunk], ignore_index=True) if pending is not None else chunk
@@ -53,7 +53,7 @@ def summarize_lines(stream, expected_orders, products, aisle_slots):
         product_repeats += np.bincount(prod[lines.reordered.to_numpy() == 1], minlength=len(product_items))
         present = csr_matrix((np.ones(len(lines), dtype=np.int64), (inverse, aisle)),
                              shape=(len(ids), aisle_slots))
-        present.data.fill(1)  # each aisle contributes once per basket
+        present.data.fill(1)  # 同一品类在一个购物篮中只计一次
         co += (present.T @ present).toarray()
     assert np.array_equal(np.flatnonzero(size), np.sort(expected_orders))
     assert size.sum() == product_items.sum() and repeat.sum() == product_repeats.sum()

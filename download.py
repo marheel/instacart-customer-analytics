@@ -1,4 +1,4 @@
-"""Download Kaggle's public archive in independently resumable byte ranges."""
+"""分段下载 Kaggle 数据包，中断后可复用已下载的完整分段。"""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re

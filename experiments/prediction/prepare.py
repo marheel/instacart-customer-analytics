@@ -1,4 +1,4 @@
-"""Read the Kaggle archive, profile all prior lines and reproduce the 5% sample."""
+"""扫描历史商品明细，汇总数据分布，并按用户抽取固定的 5% 样本。"""
 import hashlib
 import json
 from pathlib import Path

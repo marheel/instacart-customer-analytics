@@ -1,4 +1,4 @@
--- One row per user with a labeled next order. History is measured before that order.
+-- 每行代表一位末单有商品标签的用户；分层只使用末单之前的历史。
 WITH cohort AS (
     SELECT *, CASE WHEN history_orders <= 5 THEN 1 WHEN history_orders <= 10 THEN 2
                    WHEN history_orders <= 20 THEN 3 ELSE 4 END AS tier

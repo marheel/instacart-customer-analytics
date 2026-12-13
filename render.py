@@ -1,4 +1,4 @@
-"""Draw portfolio figures and write the report from the aggregated CSV tables."""
+"""读取汇总表，生成分析报告与图表。"""
 import json
 from pathlib import Path
 

@@ -1,4 +1,4 @@
-"""Render local measurements and highlight differences from the upstream report."""
+"""展示本地评估结果，并列出与上游报告的差异。"""
 import json
 from pathlib import Path
 

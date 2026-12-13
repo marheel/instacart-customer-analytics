@@ -1,5 +1,5 @@
-"""Feature engineering adapted from xcai2/Instacart-Market-Basket-Analysis.
-Original license: ../../upstream/LICENSE. Source cells: 32, 35, 37, 39, 41, 42, 44, 47, 48, 49, 50, 51, 53, 55, 57, 59, 61, 64.
+"""特征工程改编自 xcai2/Instacart-Market-Basket-Analysis。
+原始许可见 ../../upstream/LICENSE。对应 Notebook 单元为 32、35、37、39、41、42、44、47、48、49、50、51、53、55、57、59、61、64。
 """
 import numpy as np
 import pandas as pd
@@ -7,10 +7,10 @@ import pandas as pd
 
 def build_features(orders, order_products_prior, order_products_train, products, train_users):
     # ============================================================
-    # Step 2: Build prior tables
-    # prior_all    = ALL users' prior orders  → used for product / aisle / department features
-    # prior_train_users = train users' prior orders only → used for user / user-product features
-    # prior_all_prod    = prior_all joined with product metadata (aisle_id, department_id)
+    # 构建历史订单表，用于计算末单之前的购买特征。
+    # prior_all 包含抽样用户的全部历史明细，用于计算商品、品类和部门特征。
+    # prior_train_users 只保留有末单标签的用户，用于计算用户及用户–商品特征。
+    # prior_all_prod 在历史明细中补充商品的品类和部门编号。
     # ============================================================
 
     prior_all = (
@@ -20,29 +20,27 @@ def build_features(orders, order_products_prior, order_products_train, products,
 
     prior_train_users = prior_all[prior_all['user_id'].isin(train_users)]
 
-    # Join aisle_id and department_id onto prior_all for aisle/department-level features
+    # 为每条历史商品记录关联品类和部门编号。
     prior_all_prod = prior_all.merge(
         products[['product_id', 'aisle_id', 'department_id']], on='product_id', how='left'
     )
 
-    # prior_train_users with product metadata, used for user-aisle and user-department features
+    # 为有标签用户的历史明细关联商品属性，用于统计其品类和部门偏好。
     prior_train_users_prod = prior_train_users.merge(
         products[['product_id', 'aisle_id', 'department_id']], on='product_id', how='left'
     )
 
-    # Order-level rows for train users only (one row per order, no product explosion)
-    # Used for features that operate on order-level data (e.g. days_since_prior_order)
+    # 为有标签用户保留订单级记录，每笔订单只出现一次。
+    # 下单间隔等指标按订单汇总，避免大购物篮获得更高权重。
     prior_orders_train_users = orders[
         (orders['eval_set'] == 'prior') & (orders['user_id'].isin(train_users))
     ]
 
-    # Train set orders for train users (used for order-level features on the prediction order)
-    #train_orders_meta = orders[orders['eval_set'] == 'train'][['order_id', 'user_id', 'days_since_prior_order']].copy()
 
-    # p_reorder_rate: overall fraction of times this product was reordered across all purchases
-    # p_avg_cart_position: average position at which this product is added to cart
-    # p_total_purchases: total number of times this product was purchased
-    # p_distinct_users: number of distinct users who have purchased this product
+    # 商品复购率以该商品的全部历史购买明细为分母。
+    # 平均加购位置取该商品在购物篮中加入次序的均值。
+    # 每条历史商品明细计为一次购买。
+    # 购买人数按用户去重。
     product_features = prior_all.groupby('product_id').agg(
         p_reorder_rate=('reordered', 'mean'),
         p_avg_cart_position=('add_to_cart_order', 'mean'),
@@ -51,7 +49,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     ).reset_index()
 
 
-    # p_is_organic: binary flag, 1 if the product name contains 'Organic'
+    # 根据商品名是否含 Organic 生成有机商品标记。
     product_features = product_features.merge(
         products[['product_id', 'product_name']], on='product_id', how='left'
     )
@@ -60,10 +58,10 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     product_features.drop(columns=['product_name'], inplace=True)
 
-    # a_reorder_rate: average reorder rate across all products in this aisle
-    # a_total_orders: total number of line-item purchases from this aisle
-    # a_std_add_to_cart: std of add-to-cart position for products in this aisle
-    # a_unique_users: number of distinct users who purchased from this aisle
+    # 按品类汇总复购明细占比。
+    # 购买量按商品明细行数统计。
+    # 加购位置的标准差反映该品类加入购物篮的次序波动。
+    # 购买人数在品类内按用户去重。
     aisle_features = prior_all_prod.groupby('aisle_id').agg(
         a_reorder_rate=('reordered', 'mean'),
         a_total_orders=('reordered', 'count'),
@@ -71,11 +69,11 @@ def build_features(orders, order_products_prior, order_products_train, products,
         a_unique_users=('user_id', 'nunique')
     ).reset_index()
 
-    # d_reorder_rate: average reorder rate across all products in this department
-    # d_total_orders: total number of line-item purchases from this department
-    # d_mean_add_to_cart: mean add-to-cart position for products in this department
-    # d_std_add_to_cart: std of add-to-cart position for products in this department
-    # d_unique_users: number of distinct users who purchased from this department
+    # 按部门汇总复购明细占比。
+    # 部门购买量按商品明细行数统计。
+    # 计算部门内商品的平均加购位置。
+    # 计算部门内商品加购位置的标准差。
+    # 购买人数在部门内按用户去重。
     department_features = prior_all_prod.groupby('department_id').agg(
         d_reorder_rate=('reordered', 'mean'),
         d_total_orders=('reordered', 'count'),
@@ -84,9 +82,9 @@ def build_features(orders, order_products_prior, order_products_train, products,
         d_unique_users=('user_id', 'nunique')
     ).reset_index()
 
-    # user_total_orders: number of distinct prior orders placed by the user
-    # user_reorder_rate: fraction of prior line-items that were reorders
-    # user_avg_basket_size: average number of products per order
+    # 按订单号去重，得到每位用户的历史下单次数。
+    # 用户复购率等于历史复购明细行数除以历史商品总行数。
+    # 平均篮子大小等于历史商品总行数除以历史订单数。
     user_features = prior_train_users.groupby('user_id').agg(
         u_total_orders=('order_id', 'nunique'),
         u_reorder_rate=('reordered', 'mean'),
@@ -96,7 +94,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
         )
     ).reset_index()
 
-    # u_total_unique_products: number of distinct products the user has ever purchased
+    # 统计每位用户买过的不同商品数。
     _u_unique_products = (
         prior_train_users.groupby('user_id')['product_id']
         .nunique()
@@ -104,7 +102,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     user_features = user_features.merge(_u_unique_products, on='user_id')
 
-    # u_total_reorders: total count of reordered line-items across all prior orders
+    # 统计用户历史订单中标为复购的商品行数。
     _u_total_reorders = (
         prior_train_users.groupby('user_id')['reordered']
         .sum()
@@ -112,7 +110,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     user_features = user_features.merge(_u_total_reorders, on='user_id')
 
-    # u_avg_days_interval: average days between consecutive orders (excl. first order's null)
+    # 计算用户平均下单间隔，忽略首单缺失的间隔。
     _u_avg_days = (
         prior_orders_train_users.groupby('user_id')
         .agg(u_avg_days_interval=('days_since_prior_order', 'mean'))
@@ -120,7 +118,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     user_features = user_features.merge(_u_avg_days, on='user_id')
 
-    # u_std_days_interval: std of days-since-prior-order, measures regularity of ordering cadence
+    # 用下单间隔的标准差衡量购买周期的波动。
     _u_std_days = (
         prior_orders_train_users.groupby('user_id')['days_since_prior_order']
         .std()
@@ -129,7 +127,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     user_features = user_features.merge(_u_std_days, on='user_id')
 
-    # u_recency_days: days between the user's last prior order and the train order
+    # 目标订单与上一笔历史订单之间的间隔天数。
 
     _u_recency = (
         orders.loc[orders.eval_set == 'train', ['user_id', 'days_since_prior_order']]
@@ -138,9 +136,9 @@ def build_features(orders, order_products_prior, order_products_train, products,
     _u_recency['u_recency_days'] = _u_recency['u_recency_days'].fillna(0)
     user_features = user_features.merge(_u_recency, on='user_id', how='left')
 
-    # u_dow_habit: modal day-of-week on which the user places orders
-    # u_hour_habit: modal hour-of-day on which the user places orders
-    # u_std_dow: std of order day-of-week (measures how spread the user's ordering days are)
+    # 用户最常下单的星期取众数。
+    # 用户最常下单的小时取众数。
+    # 用星期编号的标准差描述下单日期的分散程度。
     _u_time_habits = (
         prior_orders_train_users.groupby('user_id').agg(
             u_dow_habit=('order_dow', lambda x: x.mode()[0] if not x.mode().empty else x.iloc[0]),
@@ -151,7 +149,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     _u_time_habits['u_std_dow'] = _u_time_habits['u_std_dow'].fillna(0)
     user_features = user_features.merge(_u_time_habits, on='user_id')
 
-    # u_std_hour: std of hour-of-day at which the user places orders
+    # 统计用户下单小时的标准差。
     _u_std_hour = (
         prior_orders_train_users.groupby('user_id')['order_hour_of_day']
         .std()
@@ -160,16 +158,15 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     user_features = user_features.merge(_u_std_hour, on='user_id')
 
-    # u_unique_aisles: number of distinct aisles the user has purchased from
-    # u_unique_departments: number of distinct departments the user has purchased from
+    # 统计用户买过的不同品类数。
+    # 统计用户买过的不同部门数。
     _u_aisle_dept = prior_train_users_prod.groupby('user_id').agg(
         u_unique_aisles=('aisle_id', 'nunique'),
         u_unique_departments=('department_id', 'nunique')
     ).reset_index()
     user_features = user_features.merge(_u_aisle_dept, on='user_id')
 
-    # u_top_department_share: share of purchases attributed to the user's most-purchased department
-    # (measures how concentrated/specialized a user's shopping is)
+    # 用购买最多的部门占用户全部商品明细的比例衡量购买集中度。
     _u_dept_cnt = (
         prior_train_users_prod.groupby(['user_id', 'department_id'])
         .size().rename('dept_cnt').reset_index()
@@ -187,8 +184,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     user_features = user_features.merge(_u_top_dept, on='user_id')
 
-    # u_reorder_in_order: average per-order reorder ratio (first compute reorder ratio within each order,
-    # then average across orders per user — differs from user_reorder_rate which is a flat mean over all line-items)
+    # 先求每单复购商品占比，再按用户平均，每笔订单权重相同。
     _order_rr = (
         prior_train_users
         .groupby(['user_id', 'order_number'])['reordered']
@@ -202,8 +198,8 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     user_features = user_features.merge(_u_reorder_in_order, on='user_id')
 
-    # u_reorder_1 / u_reorder_2 / u_reorder_3: reorder ratio of the user's most recent / 2nd most recent
-    # / 3rd most recent prior order (rank 1 = most recent). Captures short-term reorder behaviour.
+    # 分别保留最近三笔历史订单的商品件数和单内复购占比。
+    # 订单从近到远编号，1 代表最近一笔。
     _order_sizes = (
         prior_train_users
         .groupby(['user_id', 'order_number'])['product_id']
@@ -245,8 +241,8 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     user_features = user_features.merge(_rr_last3, on='user_id', how='left')
 
-    # u_order_interval_trend: ratio of the most recent order interval to the mean of the last 3 intervals.
-    # >1 means the user is ordering less frequently recently; <1 means more frequently recently.
+    # 用最近一次历史下单间隔除以最近三次间隔的均值。
+    # 比值大于 1 表示最近一次等待更久，小于 1 表示最近一次间隔更短。
     _user_orders_dedup = (
         prior_train_users[['user_id', 'order_number', 'days_since_prior_order']]
         .drop_duplicates()
@@ -274,7 +270,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
         _interval_trend[['user_id', 'u_order_interval_trend']], on='user_id', how='left'
     )
 
-    # ua_purchase_share: fraction of this user's total purchases that came from this aisle
+    # 每个品类在该用户历史购买明细中所占的比例。
     _user_total = (
         prior_train_users_prod.groupby('user_id')['product_id']
         .count().reset_index(name='user_total_cnt')
@@ -288,7 +284,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     ua_features['ua_purchase_share'] = ua_features['user_aisle_cnt'] / ua_features['user_total_cnt']
     ua_features = ua_features[['user_id', 'aisle_id', 'ua_purchase_share']]
 
-    # ud_purchase_share: fraction of this user's total purchases that came from this department
+    # 每个部门在该用户历史购买明细中所占的比例。
     ud_features = (
         prior_train_users_prod.groupby(['user_id', 'department_id'])
         .agg(user_dept_cnt=('product_id', 'count'))
@@ -298,18 +294,18 @@ def build_features(orders, order_products_prior, order_products_train, products,
     ud_features['ud_purchase_share'] = ud_features['user_dept_cnt'] / ud_features['user_total_cnt']
     ud_features = ud_features[['user_id', 'department_id', 'ud_purchase_share']]
 
-    # up_purchase_count: number of times this user has purchased this product in prior orders
-    # up_reorder_rate: fraction of this user's purchases of this product that were reorders
-    # up_avg_add_to_cart: average add-to-cart position for this product by this user
+    # 用户在历史订单中购买该商品的次数。
+    # 用户购买该商品的明细中，标为复购的比例。
+    # 该商品在用户历史购物篮中的平均加购位置。
     up_features = prior_train_users.groupby(['user_id', 'product_id']).agg(
         up_purchase_count=('order_id', 'count'),
         up_reorder_rate=('reordered', 'mean'),
         up_avg_add_to_cart=('add_to_cart_order', 'mean'),
     ).reset_index()
 
-    # up_last_order_number: order_number of the most recent prior order in which user bought this product
-    # up_first_order_number: order_number of the first prior order in which user bought this product
-    # up_first_to_last_span: order_number span between first and last purchase (0 = bought only once)
+    # 用户最近一次购买该商品时的订单序号。
+    # 用户首次购买该商品时的订单序号。
+    # 两个订单序号之差表示购买跨度，仅购买一次时为零。
     _up_order_stats = prior_train_users.groupby(['user_id', 'product_id']).agg(
         up_last_order_number=('order_number', 'max'),
         up_first_order_number=('order_number', 'min')
@@ -319,7 +315,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     up_features = up_features.merge(_up_order_stats, on=['user_id', 'product_id'])
 
-    # up_orders_since_last_purchase: how many orders ago (in order_number units) the user last bought this product
+    # 用历史末单序号减去最近购买该商品的订单序号。
     _user_max_order = (
         prior_train_users.groupby('user_id')['order_number']
         .max().reset_index().rename(columns={'order_number': 'user_max_order_number'})
@@ -330,8 +326,8 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     up_features.drop(columns=['user_max_order_number'], inplace=True)
 
-    # up_avg_repeat_gap_orders: mean gap (in order_number units) between consecutive purchases of
-    # this product by this user. NaN (only bought once) is filled with 0.
+    # 对同一用户相邻两次购买该商品的订单序号差取平均。
+    # 仅购买一次时，缺少可计算的间隔，填为零。
     _up_sorted = prior_train_users.sort_values(['user_id', 'product_id', 'order_number']).copy()
     _up_sorted['_gap'] = (
         _up_sorted.groupby(['user_id', 'product_id'])['order_number'].diff()
@@ -344,8 +340,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     up_features = up_features.merge(_up_gap, on=['user_id', 'product_id'], how='left')
 
-    # Build cumulative days timeline per user (sum of days_since_prior_order up to each order)
-    # This is needed to convert order-number-based recency into calendar-day-based recency
+    # 逐用户累加下单间隔，在订单序列上建立以天为单位的时间轴。
     _orders_train_users_all = orders[orders['user_id'].isin(train_users)].copy()
     _orders_train_users_all = _orders_train_users_all.sort_values(['user_id', 'order_number'])
     _orders_train_users_all['days_filled'] = _orders_train_users_all['days_since_prior_order'].fillna(0)
@@ -358,9 +353,9 @@ def build_features(orders, order_products_prior, order_products_train, products,
         .rename(columns={'order_number': 'train_order_number', 'cum_days': 'train_cum_days'})
     )
 
-    # up_avg_days_since: mean of days_since_prior_order across all orders in which user purchased this product
-    # NaN means the user only bought this product in their very first order (no days_since_prior_order).
-    # Fill with the user's own u_avg_days_interval as a best estimate.
+    # 取包含该商品的各笔订单与其上一单之间的平均间隔天数。
+    # 若该商品只出现在用户首单，间隔均值缺失。
+    # 用该用户全部历史订单的平均下单间隔填补缺失。
     _up_avg_days = (
         prior_train_users.groupby(['user_id', 'product_id'])
         .agg(up_avg_days_since=('days_since_prior_order', 'mean'))
@@ -375,8 +370,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     )
     up_features.drop(columns=['u_avg_days_interval'], inplace=True)
 
-    # up_last_days_since: number of calendar days elapsed since the user last purchased this product,
-    # measured from the date of the train order
+    # 在累计时间轴上计算从上次购买该商品到目标订单的天数。
     _cum_days_per_order = (
         _orders_train_users_all[_orders_train_users_all['eval_set'] == 'prior']
         [['user_id', 'order_number', 'cum_days']]
@@ -392,8 +386,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
         _up_last_days[['user_id', 'product_id', 'up_last_days_since']], on=['user_id', 'product_id'], how='left'
     )
 
-    # up_order_frequency: purchase count divided by user's total order count
-    # (probability of seeing this product in any given order)
+    # 历史购买频率等于包含该商品的订单数除以用户历史订单数。
     up_features = up_features.merge(
         user_features[['user_id', 'u_total_orders']], on='user_id', how='left'
     )
@@ -401,8 +394,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
     up_features.drop(columns=['u_total_orders'], inplace=True)
 
 
-    # up_last_1 / up_last_2 / up_last_3: binary flag indicating whether user purchased this product
-    # in their most recent (up_last_1), 2nd most recent (up_last_2), or 3rd most recent (up_last_3) prior order
+    # 分别标记用户最近一单、两单前和三单前是否购买过该商品。
     prior_train_users = prior_train_users.copy()
     prior_train_users['order_rank_back'] = (
         prior_train_users.groupby('user_id')['order_number']
@@ -421,9 +413,9 @@ def build_features(orders, order_products_prior, order_products_train, products,
         _last_3_pivot, on=['user_id', 'product_id'], how='left'
     ).fillna({'up_last_1': 0, 'up_last_2': 0, 'up_last_3': 0})
 
-    # up_purchase_trend: ratio of recent purchase frequency to overall purchase frequency.
-    # 'Recent' = last three orders in the user's order_number range.
-    # >1 means the user is buying this product more frequently recently.
+    # 用最近三单购买该商品的频率除以全历史购买频率。
+    # 最近三单按每位用户自己的订单序号确定。
+    # 比值大于 1 表示该商品近期出现得更频繁。
     _up_total = (
         prior_train_users.groupby(['user_id', 'product_id'])
         .agg(up_total_cnt=('order_id', 'count')).reset_index()
@@ -459,7 +451,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
         _trend[['user_id', 'product_id', 'up_purchase_trend']], on=['user_id', 'product_id'], how='left'
     )
 
-    # o_gap_bin: binned version of days_since_prior_order into 6 buckets
+    # 将下单间隔天数分为六档；缺失值单列为 unknown。
 
     train_order_gap = orders[orders['eval_set'] == 'train'][['user_id', 'days_since_prior_order']].copy()
 
@@ -477,36 +469,36 @@ def build_features(orders, order_products_prior, order_products_train, products,
 
     order_features = train_order_gap[['user_id', 'o_gap_bin']]
 
-    # Candidates: all (user, product) pairs seen in train users' prior orders
+    # 候选是有标签用户在历史订单中买过的所有不同商品。
     candidates = prior_train_users[['user_id', 'product_id']].drop_duplicates()
 
-    # Join product metadata to get aisle_id and department_id for aisle/dept feature joins
+    # 根据商品编号补齐品类与部门编号，以便关联汇总特征。
     candidates = candidates.merge(
         products[['product_id', 'aisle_id', 'department_id']], on='product_id', how='left'
     )
 
-    # --- User-level features ---
+    # 关联用户特征。
     candidates = candidates.merge(user_features, on='user_id', how='left')
 
-    # --- Product-level features ---
+    # 关联商品特征。
     candidates = candidates.merge(product_features, on='product_id', how='left')
 
-    # --- Aisle-level features ---
+    # 关联品类特征。
     candidates = candidates.merge(aisle_features, on='aisle_id', how='left')
 
-    # --- Department-level features ---
+    # 关联部门特征。
     candidates = candidates.merge(department_features, on='department_id', how='left')
 
-    # --- User x Aisle features ---
+    # 关联用户在各品类的购买特征。
     candidates = candidates.merge(ua_features, on=['user_id', 'aisle_id'], how='left')
 
-    # --- User x Department features ---
+    # 关联用户在各部门的购买特征。
     candidates = candidates.merge(ud_features, on=['user_id', 'department_id'], how='left')
 
-    # --- User x Product features ---
+    # 关联用户与具体商品的历史交互特征。
     candidates = candidates.merge(up_features, on=['user_id', 'product_id'], how='left')
 
-    # --- Order-level features ---
+    # 关联目标订单的上下文特征。
     candidates = candidates.merge(order_features, on='user_id', how='left')
 
     train_order_ids = orders[orders['eval_set'] == 'train'][['order_id', 'user_id']]
@@ -522,7 +514,7 @@ def build_features(orders, order_products_prior, order_products_train, products,
 
     assert candidates.duplicated(['user_id', 'product_id']).sum() == 0, 'duplicate (user_id, product_id) pairs found'
 
-    # ALL rate/ratio features between [0, 1]
+    # 检查名称含 rate、ratio 或 share 的比例特征是否都在闭区间 [0, 1] 内。
     rate_cols = [c for c in candidates.columns if 'rate' in c or 'ratio' in c or 'share' in c]
     for col in rate_cols:
         assert candidates[col].dropna().between(0, 1).all(), f'{col} out of [0, 1]'
