@@ -30,23 +30,8 @@
 
 在全量有标签用户中，历史下单 3–5 次与至少 21 次两组的末单复购商品占比相差 **30.36 个百分点**；把已购范围统一为最近三单，差距缩小至 **6.11 个百分点**。历史长度会影响对补货习惯的判断。品类之间也存在稳定搭配：意面酱与干意面的共购提升度在历史订单中为 4.44，在末单中为 4.54。[分层结果](results/segments.csv) · [共购明细](results/aisle_pairs.csv)
 
-## 从下载到复现
 
-在仓库根目录运行。实测环境为 macOS arm64、Python 3.14.7。完整流程的依赖版本见[模型与分析依赖](experiments/prediction/requirements.txt)，仅运行购物篮分析所需版本见[分析依赖](requirements.txt)。脚本默认读取项目虚拟环境，也可通过 PYTHON_BIN 指定已配置解释器的绝对路径。SQLite 随 Python 提供，下载使用 curl。
 
-~~~sh
-./run.sh --download
-./run.sh --all
-~~~
-
-第一条命令取得并校验原始数据包，已有数据时复用本地副本。第二条命令依次运行订单分析、生成分析报告、构造模型特征、训练、评估并生成模型报告。
-
-| 单独运行 | 命令 |
-|---|---|
-| 用户与购物篮分析 | `./run.sh` |
-| 训练及评估预测模型 | `./experiments/prediction/run.sh` |
-| 直接用仓库中的预测结果核验指标 | `./experiments/prediction/run.sh --verify` |
-| 重跑完整超参数网格 | `./experiments/prediction/run.sh --grid-search` |
 
 [数据下载脚本](download.py) · [订单分析](analyze.py) · [图表生成](render.py) · [模型特征](experiments/prediction/features.py) · [逐候选预测文件](experiments/prediction/results/predictions.parquet)
 
